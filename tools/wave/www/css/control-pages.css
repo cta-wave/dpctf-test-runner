@@ -108,3 +108,33 @@ body {
 .title:not(:last-child) {
   margin-bottom: 1em;
 }
+
+/*
+ * Pre-test page: show the QR code first and size it from the smaller
+ * viewport dimension (the height on landscape TVs), so it stays fully
+ * visible (and scannable) on short TV screens where the title/details
+ * used to push it below the fold.
+ */
+.pre-test {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.pre-test #qr-code {
+  flex: 0 0 auto;
+  margin: 0.5em 0 0 0;
+}
+
+.pre-test #qr-code > img,
+.pre-test #qr-code > canvas {
+  height: 60vmin;
+  width: 60vmin;
+}
+
+.pre-test .title.is-4 {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
