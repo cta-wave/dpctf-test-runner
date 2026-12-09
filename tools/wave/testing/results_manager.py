@@ -630,14 +630,19 @@ class ResultsManager(object):
         session_dict = serialize_session(session)
         del session_dict["running_tests"]
         del session_dict["pending_tests"]
+        session_dict["test_files_count"] = self._count_test_files(
+            session, "total")
+        session_dict["test_files_completed"] = self._count_test_files(
+            session, "complete")
         details_script = "const details = " + json.dumps(session_dict,
                                                          indent=4)
         zip.writestr("details.json.js", details_script)
 
-        for root, dirs, files in os.walk(os.path.join(WAVE_SRC_DIR, "export")):
+        export_directory = os.path.join(WAVE_SRC_DIR, "export")
+        for root, dirs, files in os.walk(export_directory):
             for file in files:
-                file_name = os.path.join(root.split("export")[1], file)
                 file_path = os.path.join(root, file)
+                file_name = os.path.relpath(file_path, export_directory)
                 zip.write(file_path, file_name, zipfile.ZIP_DEFLATED)
 
         zip.close()
@@ -648,6 +653,12 @@ class ResultsManager(object):
             self.remove_tmp_files()
 
             return blob
+
+    def _count_test_files(self, session, field):
+        test_state = session.test_state or {}
+        return {
+            api: state.get(field, 0) for api, state in test_state.items()
+        }
 
     def is_import_results_enabled(self):
         return self._import_results_enabled
