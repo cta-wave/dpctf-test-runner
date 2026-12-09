@@ -224,6 +224,20 @@ def test_create_info_file_persists_serialized_session(tmp_path):
     assert "running_tests" not in info
 
 
+def test_persist_session_without_cached_results_still_writes_info(tmp_path):
+    results_manager, _ = make_results_manager(tmp_path)
+    from tools.wave.data.session import Session, PAUSED
+
+    session = Session()
+    session.token = "paused-token"
+    session.status = PAUSED
+
+    results_manager.persist_session(session)
+
+    info = json.loads((tmp_path / "paused-token" / "info.json").read_text())
+    assert info["status"] == PAUSED
+
+
 def test_import_results_requires_enabled_flag(tmp_path):
     results_manager, _ = make_results_manager(tmp_path, import_results_enabled=False)
 

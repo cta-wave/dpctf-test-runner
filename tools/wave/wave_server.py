@@ -90,6 +90,10 @@ class WaveServer(object):
 
         test_loader.load_tests(tests)
 
+        # Rebuild in-memory state for sessions left RUNNING by a previous
+        # process so testing continues after a restart.
+        sessions_manager.resume_running_sessions()
+
         # Initialize HTTP handlers
         static_handler = StaticHandler(
             web_root=configuration["web_root"],

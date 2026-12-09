@@ -196,27 +196,92 @@ def test_stop_session_sets_aborted_and_is_idempotent():
     sessions_manager = make_sessions_manager()
     session = make_session(status=RUNNING)
     sessions_manager.add_session(session)
+    results_manager = sessions_manager._results_manager
 
     sessions_manager.stop_session(session.token)
     assert session.status == ABORTED
     date_finished = session.date_finished
     assert date_finished is not None
+    results_manager.persist_session.assert_called_once_with(session)
 
     sessions_manager.stop_session(session.token)
     assert session.date_finished == date_finished
+    results_manager.persist_session.assert_called_once_with(session)
 
 
 def test_complete_session_is_idempotent():
     sessions_manager = make_sessions_manager()
     session = make_session(status=RUNNING)
     sessions_manager.add_session(session)
+    results_manager = sessions_manager._results_manager
 
     sessions_manager.complete_session(session.token)
     assert session.status == COMPLETED
     date_finished = session.date_finished
+    results_manager.create_info_file.assert_called_once_with(session)
 
     sessions_manager.complete_session(session.token)
     assert session.date_finished == date_finished
+    results_manager.create_info_file.assert_called_once_with(session)
+
+
+def test_status_changes_are_written_to_info_file():
+    sessions_manager = make_sessions_manager()
+    session = make_session()
+    sessions_manager.add_session(session)
+    results_manager = sessions_manager._results_manager
+
+    sessions_manager.start_session(session.token)
+    results_manager.create_info_file.assert_called_once_with(session)
+
+    sessions_manager.stop_session(session.token)
+    results_manager.persist_session.assert_called_with(session)
+
+
+def _write_info_file(results_directory, session):
+    import json
+    from tools.wave.utils.serializer import serialize_session
+
+    session_directory = results_directory / session.token
+    session_directory.mkdir()
+    info = serialize_session(session)
+    del info["running_tests"]
+    del info["pending_tests"]
+    (session_directory / "info.json").write_text(json.dumps(info))
+
+
+def test_resume_running_sessions_reloads_pending_tests(tmp_path):
+    sessions_manager = make_sessions_manager()
+    sessions_manager._results_directory = str(tmp_path)
+    tests_manager = sessions_manager._tests_manager
+    pending = {"group": ["group/test2.html"]}
+    tests_manager.load_tests.return_value = pending
+    running = make_session(token="running-token", status=RUNNING)
+    paused = make_session(token="paused-token", status=PAUSED)
+    completed = make_session(token="completed-token", status=COMPLETED)
+    aborted = make_session(token="aborted-token", status=ABORTED)
+    for session in (running, paused, completed, aborted):
+        _write_info_file(tmp_path, session)
+
+    resumed = sessions_manager.resume_running_sessions()
+
+    assert resumed == ["running-token"]
+    loaded = sessions_manager.read_session_status("running-token")
+    assert loaded.status == RUNNING
+    assert loaded.date_finished is None
+    assert loaded.pending_tests == pending
+    assert loaded.running_tests == {}
+    tests_manager.load_tests.assert_called_once_with(loaded)
+    assert sessions_manager.read_session_status("paused-token").status == PAUSED
+    assert sessions_manager.read_session_status("completed-token").status == COMPLETED
+    assert sessions_manager.read_session_status("aborted-token").status == ABORTED
+
+
+def test_resume_running_sessions_is_noop_without_results_directory(tmp_path):
+    sessions_manager = make_sessions_manager()
+    sessions_manager._results_directory = str(tmp_path / "missing")
+
+    assert sessions_manager.resume_running_sessions() == []
 
 
 def test_delete_session_removes_private_session_only():

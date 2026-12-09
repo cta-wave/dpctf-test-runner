@@ -256,6 +256,9 @@ class ResultsManager(object):
     def persist_session(self, session):
         token = session.token
         if token not in self._results:
+            # Nothing to flush yet, but the session status (e.g. paused) still
+            # has to survive a server restart.
+            self.create_info_file(session)
             return
         for api in list(self._results[token].keys())[:]:
             self.save_api_results(token, api)
