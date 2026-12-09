@@ -373,6 +373,7 @@ class SessionsManager(object):
         session.status = RUNNING
         self.update_session(session)
         self._results_manager.create_info_file(session)
+        self._results_manager.save_test_config(token)
 
         self._event_dispatcher.dispatch_event(
             token,

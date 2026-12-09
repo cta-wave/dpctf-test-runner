@@ -10,7 +10,8 @@ from tools.wave.data.exceptions.invalid_data_exception import InvalidDataExcepti
 from tools.wave.data.exceptions.permission_denied_exception import PermissionDeniedException
 
 
-def make_results_manager(tmp_path, import_results_enabled=False):
+def make_results_manager(tmp_path, import_results_enabled=False,
+                         test_config_path=None):
     results_manager = ResultsManager()
     sessions_manager = Mock()
     tests_manager = Mock()
@@ -23,6 +24,7 @@ def make_results_manager(tmp_path, import_results_enabled=False):
         reports_enabled=False,
         tests_base_url="",
         persisting_interval=20,
+        test_config_path=test_config_path,
     )
     return results_manager, sessions_manager
 
@@ -236,6 +238,48 @@ def test_persist_session_without_cached_results_still_writes_info(tmp_path):
 
     info = json.loads((tmp_path / "paused-token" / "info.json").read_text())
     assert info["status"] == PAUSED
+
+
+def test_save_test_config_copies_config_into_session_directory(tmp_path):
+    config_file = tmp_path / "test-config.json"
+    config_file.write_text('{"all": {"test_timeout": 10000}}')
+    results_dir = tmp_path / "results"
+    results_manager, _ = make_results_manager(
+        results_dir, test_config_path=str(config_file))
+
+    results_manager.save_test_config("config-token")
+
+    copied_file = results_dir / "config-token" / "test-config.json"
+    assert copied_file.is_file()
+    assert json.loads(copied_file.read_text()) == {
+        "all": {"test_timeout": 10000}
+    }
+
+
+def test_save_test_config_keeps_the_config_first_used_by_the_session(tmp_path):
+    config_file = tmp_path / "test-config.json"
+    config_file.write_text('{"all": {"test_timeout": 10000}}')
+    results_dir = tmp_path / "results"
+    results_manager, _ = make_results_manager(
+        results_dir, test_config_path=str(config_file))
+
+    results_manager.save_test_config("config-token")
+    config_file.write_text('{"all": {"test_timeout": 20000}}')
+    results_manager.save_test_config("config-token")
+
+    copied_file = results_dir / "config-token" / "test-config.json"
+    assert json.loads(copied_file.read_text()) == {
+        "all": {"test_timeout": 10000}
+    }
+
+
+def test_save_test_config_is_noop_without_config_file(tmp_path):
+    results_manager, _ = make_results_manager(
+        tmp_path, test_config_path=str(tmp_path / "missing.json"))
+
+    results_manager.save_test_config("config-token")
+
+    assert not (tmp_path / "config-token").exists()
 
 
 def test_import_results_requires_enabled_flag(tmp_path):

@@ -32,7 +32,8 @@ class ResultsManager(object):
         import_results_enabled,
         reports_enabled,
         tests_base_url,
-        persisting_interval
+        persisting_interval,
+        test_config_path=None
     ):
         self._results_directory_path = results_directory_path
         self._sessions_manager = sessions_manager
@@ -42,6 +43,7 @@ class ResultsManager(object):
         self._tests_base_url = tests_base_url
         self._results = {}
         self._persisting_interval = persisting_interval
+        self._test_config_path = test_config_path
 
     def create_result(self, token, data):
         result = self.prepare_result(data)
@@ -497,6 +499,24 @@ class ResultsManager(object):
         hash = hash.hexdigest()
         comparison_directory += hash[0:8]
         return comparison_directory
+
+    def save_test_config(self, token):
+        if not self._test_config_path \
+           or not os.path.isfile(self._test_config_path):
+            return
+        session_directory_path = os.path.join(
+            self._results_directory_path,
+            token
+        )
+        if not os.path.isdir(session_directory_path):
+            os.makedirs(session_directory_path)
+        destination_path = os.path.join(
+            session_directory_path,
+            "test-config.json"
+        )
+        if os.path.isfile(destination_path):
+            return
+        shutil.copyfile(self._test_config_path, destination_path)
 
     def create_info_file(self, session):
         token = session.token
