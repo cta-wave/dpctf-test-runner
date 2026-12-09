@@ -741,6 +741,6 @@ class ResultsManager(object):
         files = os.listdir(".")
 
         for file in files:
-            if re.match(r"\d{10}\.\d{2}\.zip", file) is None:
+            if re.match(r"^\d+\.\d+\.zip$", file) is None:
                 continue
             os.remove(file)

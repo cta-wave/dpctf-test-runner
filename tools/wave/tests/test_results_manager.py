@@ -422,6 +422,20 @@ def test_delete_results_removes_session_directory(tmp_path):
     results_manager.delete_results("doomed-token")
 
 
+def test_remove_tmp_files_removes_timestamped_zips_only(tmp_path, monkeypatch):
+    results_manager, _ = make_results_manager(tmp_path)
+    (tmp_path / "1796836356.423433.zip").write_bytes(b"zip")
+    (tmp_path / "1796836356.42.zip").write_bytes(b"zip")
+    (tmp_path / "keep.zip").write_bytes(b"zip")
+    monkeypatch.chdir(tmp_path)
+
+    results_manager.remove_tmp_files()
+
+    assert not (tmp_path / "1796836356.423433.zip").exists()
+    assert not (tmp_path / "1796836356.42.zip").exists()
+    assert (tmp_path / "keep.zip").is_file()
+
+
 def test_export_results_api_json(tmp_path):
     results_manager, _ = make_results_manager(tmp_path)
 
