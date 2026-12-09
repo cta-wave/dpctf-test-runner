@@ -67,7 +67,9 @@ class WaveServer(object):
             import_results_enabled=configuration["import_results_enabled"],
             reports_enabled=reports_enabled,
             tests_base_url=configuration["tests_base_url"],
-            persisting_interval=configuration["persisting_interval"]
+            persisting_interval=configuration["persisting_interval"],
+            test_config_path=os.path.join(
+                configuration["tests_directory_path"], "test-config.json")
         )
 
         tests_manager.initialize(

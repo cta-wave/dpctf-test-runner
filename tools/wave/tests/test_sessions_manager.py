@@ -141,6 +141,8 @@ def test_start_session_moves_pending_to_running_and_dispatches():
 
     assert session.status == RUNNING
     assert session.date_started is not None
+    sessions_manager._results_manager.save_test_config.assert_called_once_with(
+        session.token)
     event_dispatcher.dispatch_event.assert_called_once_with(
         session.token,
         event_type="status",
