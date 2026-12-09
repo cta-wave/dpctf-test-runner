@@ -372,6 +372,7 @@ class SessionsManager(object):
 
         session.status = RUNNING
         self.update_session(session)
+        self._results_manager.create_info_file(session)
 
         self._event_dispatcher.dispatch_event(
             token,
@@ -399,6 +400,9 @@ class SessionsManager(object):
         session.status = ABORTED
         session.date_finished = int(time.time() * 1000)
         self.update_session(session)
+        # Flush completed results and persist the terminal status; otherwise a
+        # restart would resurrect the last checkpoint status ("running").
+        self._results_manager.persist_session(session)
         self._event_dispatcher.dispatch_event(
             token,
             event_type=STATUS_EVENT,
@@ -423,11 +427,31 @@ class SessionsManager(object):
         session.status = COMPLETED
         session.date_finished = int(time.time() * 1000)
         self.update_session(session)
+        self._results_manager.create_info_file(session)
         self._event_dispatcher.dispatch_event(
             token,
             event_type=STATUS_EVENT,
             data=session.status
         )
+
+    def resume_running_sessions(self):
+        """Reload sessions a previous server process left RUNNING.
+
+        A running session's pending list and deadlines live only in memory, so
+        a restart loses them. Rebuild the pending tests from the persisted
+        results (last completed test); the next /next request re-serves the
+        test that was in flight and testing continues.
+        """
+        self.load_all_sessions_info()
+        resumed = []
+        for session in list(self._sessions.values()):
+            if session.status != RUNNING:
+                continue
+            session.running_tests = {}
+            session.pending_tests = self._tests_manager.load_tests(session)
+            self.update_session(session)
+            resumed.append(session.token)
+        return resumed
 
     def test_in_session(self, test, session):
         return self._test_list_contains_test(test, session.pending_tests) \
