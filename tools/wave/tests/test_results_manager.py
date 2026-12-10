@@ -1,3 +1,4 @@
+import io
 import json
 import zipfile
 
@@ -445,6 +446,67 @@ def test_export_results_api_json(tmp_path):
 
     assert blob is not None
     assert "results" in json.loads(blob)
+
+
+def test_export_results_overview_includes_test_files_counts(
+        tmp_path, monkeypatch):
+    import tools.wave.testing.results_manager as results_manager_module
+    from tools.wave.data.session import Session
+
+    results_manager, sessions_manager = make_results_manager(tmp_path)
+    session = Session(token="overview-token", pending_tests={},
+                      running_tests={})
+    session.test_state = {
+        "group": {"pass": 5, "fail": 1, "timeout": 0, "not_run": 0,
+                  "total": 6, "complete": 6},
+        "other": {"pass": 0, "fail": 0, "timeout": 0, "not_run": 1,
+                  "total": 2, "complete": 1},
+    }
+    sessions_manager.read_session.return_value = session
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(results_manager_module, "WAVE_SRC_DIR",
+                        str(tmp_path / "wave"))
+
+    export_dir = tmp_path / "wave" / "export"
+    export_dir.mkdir(parents=True)
+    (export_dir / "index.html").write_text("<html></html>")
+
+    blob = results_manager.export_results_overview("overview-token")
+
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        assert "index.html" in archive.namelist()
+        details_script = archive.read("details.json.js").decode()
+
+    details = json.loads(details_script.split("=", 1)[1])
+    assert details["test_files_count"] == {"group": 6, "other": 2}
+    assert details["test_files_completed"] == {"group": 6, "other": 1}
+    assert "pending_tests" not in details
+    assert "running_tests" not in details
+
+
+def test_export_results_overview_without_test_state(
+        tmp_path, monkeypatch):
+    import tools.wave.testing.results_manager as results_manager_module
+
+    results_manager, sessions_manager = make_results_manager(tmp_path)
+    from tools.wave.data.session import Session
+
+    session = Session(token="empty-token", pending_tests={},
+                      running_tests={})
+    sessions_manager.read_session.return_value = session
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(results_manager_module, "WAVE_SRC_DIR",
+                        str(tmp_path / "wave"))
+    (tmp_path / "wave" / "export").mkdir(parents=True)
+
+    blob = results_manager.export_results_overview("empty-token")
+
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        details_script = archive.read("details.json.js").decode()
+
+    details = json.loads(details_script.split("=", 1)[1])
+    assert details["test_files_count"] == {}
+    assert details["test_files_completed"] == {}
 
 
 def test_read_results_wpt_report_uri_requires_api_directory(tmp_path):
