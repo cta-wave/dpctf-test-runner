@@ -81,7 +81,7 @@ var WaveService = {
           tests: jsonObject.tests,
           types: jsonObject.types,
           userAgent: jsonObject.user_agent,
-          labels: jsonObject.labels,
+          labels: jsonObject.labels || [],
           timeouts: jsonObject.timeouts,
           browser: jsonObject.browser,
           isPublic: jsonObject.is_public,
