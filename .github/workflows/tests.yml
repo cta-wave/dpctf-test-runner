@@ -1,8 +1,10 @@
 name: tests
 
 on:
+  # Every pull request, plus pushes to the long-lived branches. Feature-branch
+  # pushes are already covered by their pull request.
   push:
-    branches: [staging]
+    branches: [staging, master]
   pull_request:
 
 jobs:
