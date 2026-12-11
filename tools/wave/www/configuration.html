@@ -592,10 +592,30 @@
           renderButtonsField();
         }
 
+        function getSelectionLabels() {
+          var labels = [];
+          var title = state.activeSubset.title;
+          if (title && title !== "All" && title !== "None") labels.push(title);
+          for (var filter of state.activeFilters || []) labels.push(filter);
+          for (var filter of state.activeExcludeFilters || [])
+            labels.push("no " + filter);
+          return labels;
+        }
+
+        function mergeSelectionLabels(configuration) {
+          var labels = configuration.labels || [];
+          for (var label of getSelectionLabels()) {
+            if (labels.indexOf(label) !== -1) continue;
+            labels.push(label);
+          }
+          configuration.labels = labels;
+        }
+
         function handleStart() {
           if (isSessionStarting()) return;
           var configuration = state.configuration;
           var token = configuration.token;
+          mergeSelectionLabels(configuration);
           WaveService.updateSession(token, configuration, function () {
             WaveService.updateLabels(token, configuration.labels, function () {
               WaveService.startSession(token, function () {
