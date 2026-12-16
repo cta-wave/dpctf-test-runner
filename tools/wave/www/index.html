@@ -252,18 +252,24 @@
           });
 
           var mseWarningElement = UI.getElement("mse-warning");
-          if (!mseWarningElement) return;
-          mseWarningElement.innerHTML = "";
+          if (mseWarningElement) {
+            mseWarningElement.innerHTML = "";
 
-          if (!('MediaSource' in window) && !('MediaKeys' in window)) {
-            var error = createErrorMessage('Warning: MSE and EME APIs are not supported');
-            mseWarningElement.appendChild(UI.createElement(error));
-          } else if (!('MediaSource' in window)) {
-            var error = createErrorMessage('Warning: MSE API is not supported');
-            mseWarningElement.appendChild(UI.createElement(error));
-          } else if (!('MediaKeys' in window)) {
-            var error = createErrorMessage('Warning: EME API is not supported');
-            mseWarningElement.appendChild(UI.createElement(error));
+            if (!('MediaSource' in window) && !('MediaKeys' in window)) {
+              var error = createErrorMessage('Warning: MSE and EME APIs are not supported');
+              mseWarningElement.appendChild(UI.createElement(error));
+            } else if (!('MediaSource' in window)) {
+              var error = createErrorMessage('Warning: MSE API is not supported');
+              mseWarningElement.appendChild(UI.createElement(error));
+            } else if (!('MediaKeys' in window)) {
+              var error = createErrorMessage('Warning: EME API is not supported');
+              mseWarningElement.appendChild(UI.createElement(error));
+            }
+          } else {
+            // The container is static markup, so this only fires if index.html and
+            // this script ever drift apart; log it and let the rest of session
+            // setup (configuration URL, QR code, session events) continue.
+            console.warn("MSE/EME warning container (#mse-warning) is missing");
           }
 
           var configurationUrl =
